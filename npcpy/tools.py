@@ -192,17 +192,21 @@ def flatten_tool_messages(messages: list) -> list:
     that don't support the tool calling protocol.
     """
     flat = []
+    called = {}
     for msg in messages:
         if msg.get("tool_calls"):
-            parts = []
+            # the model can write text along with its calls
+            parts = [msg["content"]] if msg.get("content") else []
             for tc in msg["tool_calls"]:
                 fn = tc.get("function", {})
                 name = fn.get("name", "?")
+                called[tc.get("id")] = name
                 args = fn.get("arguments", "{}")
                 parts.append(f"Called {name} with: {args}")
             flat.append({"role": "assistant", "content": "\n".join(parts)})
         elif msg.get("role") == "tool":
-            name = msg.get("name", "tool")
+            # "name" is optional: the id says which call the result belongs to
+            name = msg.get("name") or called.get(msg.get("tool_call_id"), "tool")
             content = msg.get("content", "")
             flat.append({"role": "user", "content": f"Result of {name}: {content}"})
         else:
